@@ -1,0 +1,95 @@
+<html lang="ca">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa GPX amb Leaflet</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-gpx/1.5.0/gpx.min.js"></script>
+    <style>
+        #map {
+            width: 100%;
+            height: 600px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+    <script>
+
+        var map = L.map('map').setView([41.594531, 2.008466], 13);  // Coordenades inicials
+
+        // Capa de satèl·lit d'Esri
+        var esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '&amp;copy; Esri'
+        });
+
+        // Capa de noms i carreteres d'Esri
+        var esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '&amp;copy; Esri'
+        });
+
+        // Crear un grup amb les dues capes
+        var esriHybrid = L.layerGroup([esriSat, esriLabels]);
+
+        var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&amp;copy; OpenStreetMap contributors'
+        });
+
+        // Afegir la capa OSM per defecte
+        osm.addTo(map);
+
+        // Afegir el control de capes
+        var baseMaps = {
+            "Mapa estàndard": osm,
+            "Satèl·lit": esriHybrid
+        };
+
+        L.control.layers(baseMaps).addTo(map);
+
+
+        // Repositori de GitHub on es troben els fitxers GPX
+        var githubRepo = "ercoman2/GPX-LVM";  // Canvia això pel teu usuari/repo
+        var githubApiUrl = `https://api.github.com/repos/${githubRepo}/contents/`;
+
+        // Fer la petició a l'API de GitHub per obtenir la llista d'arxius GPX
+        fetch(githubApiUrl)
+            .then(response => response.json())
+            .then(data => {
+                var gpxFiles = data
+                    .filter(file => file.name.endsWith(".gpx"))  // Filtrar només els arxius GPX
+                    .map(file => file.download_url);  // Obtenir les URLs de descàrrega
+
+                if (gpxFiles.length === 0) {
+                    console.log("No s'han trobat arxius GPX al repositori.");
+                    return;
+                }
+
+                // Variable per emmagatzemar els límits del mapa
+                var bounds = L.latLngBounds();
+
+                // Iterar per cada fitxer GPX i afegir-lo al mapa
+                gpxFiles.forEach((gpxFile, index) => {
+                    new L.GPX(gpxFile, {
+                        async: true,
+                        marker_options: {
+                            startIconUrl: '',  // No mostrar icona d'inici
+                            endIconUrl: index === gpxFiles.length - 1 ? 'https://raw.githubusercontent.com/Ercoman2/GPX-LVM/refs/heads/main/iconaenric.png' : '',  // Només l'última icona
+                            shadowUrl: ''
+                        }
+                    }).on('loaded', function (e) {
+                        bounds.extend(e.target.getBounds());  // Ajustar el mapa perquè inclogui totes les rutes
+                        if (index === gpxFiles.length - 1) {
+                            map.fitBounds(bounds);
+                        }
+                    }).addTo(map);
+                });
+            })
+            .catch(error => console.error("Error carregant els arxius GPX:", error));
+
+    </script>
+</body>
+
+</html>
